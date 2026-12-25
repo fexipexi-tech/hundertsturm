@@ -1,5 +1,5 @@
 // Speichert das Spiel auf dem Gerät, damit es ohne Internet läuft
-const CACHE = "hundertsturm-954e723e20";
+const CACHE = "hundertsturm-0b382acc2d";
 const FILES = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "favicon.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(names => Promise.all(names.filter(n => n.startsWith("hundertsturm-") && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));

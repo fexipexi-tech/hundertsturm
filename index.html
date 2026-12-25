@@ -120,6 +120,11 @@
     content: ""; position: absolute; inset: -3px; border-radius: 50%; background: conic-gradient(#ffc46b calc(var(--ready, 1) * 360deg), transparent 0);
     -webkit-mask: radial-gradient(closest-side, transparent 89%, #000 90%); mask: radial-gradient(closest-side, transparent 89%, #000 90%);
   }
+  /* Pause und Ton rechts unter den Punkten */
+  #touch #stop, #touch #mute { width: 46px; height: 46px; border-width: 2px; right: calc(12px + var(--r)); top: calc(12vh + var(--t)); }
+  #touch #mute { top: calc(12vh + 54px + var(--t)); }
+  #touch #stop svg, #touch #mute svg { stroke-width: 2.4; } #touch #mute svg { width: 58%; height: 58%; }
+  @media (orientation: portrait) { #touch #stop { top: calc(26px + var(--t)); } #touch #mute { top: calc(26px + var(--t)); right: calc(66px + var(--r)); } }
   #dash .icicle, #dash.ice .rush { display: none; }
   #dash.ice .icicle { display: inline; }
 
@@ -156,6 +161,7 @@
   }
   #start { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
   #duo { display: grid; place-items: center; min-height: 48px; font-size: 18px; font-weight: bold; padding: 0 1.4em; border-radius: 6px; background: #ffc46b; color: #24152b; text-decoration: none; }
+  #home { min-height: 48px; font-size: 18px; background: rgba(255, 241, 218, .16); } #home:hover { background: rgba(255, 241, 218, .28); }
   #duo:hover { background: #ffd38f; } #duo.off { opacity: .5; }
   #install { min-height: 48px; font-size: 18px; background: #4a8fb8; } #install:hover { background: #5ba3cd; } body:not(.picking) #install { display: none; }
   #duo:focus-visible { outline: 3px solid #fff1da; outline-offset: 3px; }
@@ -213,6 +219,8 @@
 <body>
 <div id="stage"><canvas id="c" width="1280" height="720"></canvas></div>
 <div id="touch" hidden>
+  <button id="mute" aria-label="Ton an oder aus"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="waves" d="M17 9a4 4 0 0 1 0 6M19.5 6.500a8 8 0 0 1 0 11"/></svg></button>
+  <button id="stop" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
   <div id="stick"><div id="base"><div id="knob"></div></div></div>
   <button id="jump" aria-label="Springen"><svg viewBox="0 0 48 48"><path d="M10 24 24 10l14 14M10 38l14-14 14 14"/></svg></button>
   <button id="attack" aria-label="Angreifen"><svg viewBox="0 0 48 48"><path d="M40 8 20 28M40 8l-9 1-15 15M40 8l-1 9-15 15M12 22l14 14M17 31l-9 9"/></svg></button>
@@ -223,8 +231,6 @@
   <div id="mates"></div>
   <div id="owned"></div>
   <div id="points"></div>
-  <button id="mute" aria-label="Ton an oder aus"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="waves" d="M17 9a4 4 0 0 1 0 6M19.5 6.500a8 8 0 0 1 0 11"/></svg></button>
-  <button id="stop" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
 </div>
 <div id="overlay">
   <h1 id="title">Hundertsturm</h1>
@@ -247,7 +253,7 @@
     <dt id="helpPause"></dt><dd>Pause / Ton</dd>
   </dl>
   <p id="turn" class="fingers">Quer gehalten ist das Bild größer.</p>
-  <div id="start"><button id="go">Kampf starten</button><a id="duo" href="https://fexipexi-tech.github.io/arena-koop/#neu" target="_blank" rel="noopener">Zusammen spielen</a><button id="optionsOpen">Einstellungen</button><button id="install" hidden>App installieren</button></div>
+  <div id="start"><button id="go">Kampf starten</button><a id="duo" href="https://fexipexi-tech.github.io/arena-koop/#neu" target="_blank" rel="noopener">Zusammen spielen</a><button id="optionsOpen">Einstellungen</button><button id="home" hidden>Kampf beenden</button><button id="install" hidden>App installieren</button></div>
 </div>
 <div id="options" role="dialog" aria-labelledby="optionsTitle" hidden>
   <h2 id="optionsTitle">Einstellungen</h2>
@@ -300,7 +306,7 @@ const approach = (v, t, d) => v < t ? Math.min(v + d, t) : Math.max(v - d, t);
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-let best = 0;
+let best = 0, bestBefore = 0; // bestBefore: Rekord vor diesem Kampf
 try { best = +localStorage.getItem("arena-best") || 0; } catch {}
 
 // ---------- Einstellungen des Spielers: Lautstärke und Tasten ----------
@@ -758,11 +764,11 @@ function reset() {
   here.forEach((q, i) => { q.x = W / 2 + (i - (here.length - 1) / 2) * 90; for (const s of q.scarf) s.x = q.x; });
   cam = camGoal();
   weather = null; weatherMap = -1;
-  wave = 0; score = 0; waveDelay = 0.8; banner = 0; shake = 0; hitstop = 0;
+  wave = 0; score = 0; bestBefore = best; waveDelay = 0.8; banner = 0; shake = 0; hitstop = 0;
 }
 
 function show(title, info, button) {
-  $("duo").hidden = mode === "pause";
+  $("duo").hidden = mode === "pause"; $("home").hidden = mode !== "pause";
   $("title").textContent = title; $("info").textContent = info; $("go").textContent = button;
   overlay.hidden = false;
 }
@@ -773,13 +779,15 @@ function start() {
 }
 function pause() {
   if (mode !== "play") return;
-  mode = "pause"; releaseTouch();
+  mode = "pause"; releaseTouch(); saveBest();
   show("Pause", `Welle ${wave}, ${score} Punkte`, "Weiterspielen");
+}
+function saveBest() { // nicht erst am Ende, sonst geht er verloren, wenn man das Spiel mittendrin schließt
+  if (score > best) { best = score; try { localStorage.setItem("arena-best", best); } catch {} }
 }
 function gameOver() {
   mode = "over"; releaseTouch(); $("choice").hidden = true;
-  const record = score > best;
-  if (record) { best = score; try { localStorage.setItem("arena-best", best); } catch {} }
+  saveBest(); const record = score > bestBefore;
   sound(300, 40, 0.8, "sawtooth", 0.08);
   show("Besiegt", `Welle ${wave}, ${score} Punkte. ` + (record ? "Neuer Rekord!" : `Rekord: ${best}`), "Nochmal kämpfen");
 }
@@ -1178,9 +1186,10 @@ for (const type of ["contextmenu", "gesturestart", "dblclick"]) addEventListener
 addEventListener("touchmove", e => { if (e.target.type !== "range") e.preventDefault(); }, { passive: false }); // Regler müssen sich ziehen lassen
 addEventListener("blur", pause);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { pause(); audio?.suspend(); } else audio?.resume();
+  if (document.hidden) { saveBest(); pause(); audio?.suspend(); } else audio?.resume();
 });
 $("stop").addEventListener("click", pause);
+$("home").addEventListener("click", () => { mode = "menu"; reset(); show("Hundertsturm", "Überlebe so viele Wellen, wie du kannst.", "Kampf starten"); }); // zurück ins Startmenü, der Rekord ist schon gesichert
 // Jedes Mal eine neue Adresse, sonst zeigt der Browser bis zu zehn Minuten lang eine alte, gespeicherte Version
 $("duo").addEventListener("click", e => { e.currentTarget.href = `https://fexipexi-tech.github.io/arena-koop/?v=${Date.now()}#neu`; });
 $("go").addEventListener("click", () => {
@@ -1529,7 +1538,7 @@ function revive() { // Wer am Boden liegt, steht nach der Welle mit zwei Herzen 
   });
 }
 function nextWave() {
-  wave++; banner = 1.8; cleared = false;
+  saveBest(); wave++; banner = 1.8; cleared = false;
   sound(330, 660, 0.25, "triangle", 0.08);
   if (wanted() !== W) { // jemand ist dazugekommen oder gegangen
     notice = 2; noticeText = wanted() > W ? "Die Arena wächst!" : "Die Arena schrumpft!"; fade = 0.8; setMap(MAP, wanted());
